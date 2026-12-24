@@ -272,20 +272,6 @@ export const tests: [string, (w: World) => Promise<void>][] = [
     w.agentReads(await w.agentStarts(), 'comment lines="3-4"', 'Both.', 'comment lines="6"', 'One.');
   }],
 
-  ['a comment on deleted lines', async (w) => {
-    w.write('a.txt', BEFORE);
-    await w.opens('a.txt');
-    await w.agentEdits({ 'a.txt': 'one\nthree\nfour\nfive\nsix\n' });
-    await w.does('next');
-    await w.isAt('a.txt', 'three');
-    await comments(w, 'Middle.');
-    await w.listIs('a.txt', '  two | 2', '  Middle. | 2', '  seven | 6');
-    await w.opens('a.txt', 5);
-    await comments(w, 'Last.');
-    await w.listIs('a.txt', '  two | 2', '  Middle. | 2', '  seven | 6', '  Last. | 6');
-    w.agentReads(await w.agentStarts(), 'Middle.', '-two', 'Last.', '-seven');
-  }],
-
   ['the user can change and delete a comment', async (w) => {
     await reviewing(w);
     await w.opens('a.txt', 3);

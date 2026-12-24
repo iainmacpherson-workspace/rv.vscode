@@ -58,19 +58,15 @@ export class Comments {
       throw new Error('You can comment only on files of the project.');
     }
     checkSaved(place.path);
-    // Deleted lines have no line of their own, so their field is at the line that they belong to.
-    const last = lastLine(await vscode.workspace.openTextDocument(vscode.Uri.file(place.path)));
-    const start = Math.min(place.start, last);
-    const end = Math.max(place.end, start + 1);
     // VS Code has one field for all comments that end on the same line.
-    const existing = this.threads.find((t) => t.uri.fsPath === place.path && Math.min(t.range!.end.line, last) === end - 1);
+    const existing = this.threads.find((t) => t.uri.fsPath === place.path && t.range!.end.line === place.end - 1);
     if (existing) {
       return this.setMode(existing.comments[0] as ShownComment, vscode.CommentMode.Editing);
     }
     await this.allow(place.path);
     // Only this command puts the cursor in the field.
     await vscode.commands.executeCommand('workbench.action.addComment', {
-      range: { startLineNumber: start + 1, endLineNumber: end, endColumn: 1 },
+      range: { startLineNumber: place.start + 1, endLineNumber: place.end, endColumn: 1 },
     });
   }
 
@@ -78,31 +74,21 @@ export class Comments {
   async writeAt(place: Place): Promise<void> {
     this.fromList = true;
     await show(this.review, place);
-    await this.write(place);
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(place.path));
+    // rv rejects a comment without lines. For deleted lines, it is on the line below them.
+    const start = Math.min(place.start, lastLine(document));
+    await this.write({ path: place.path, start, end: Math.max(place.end, start + 1) });
   }
 
   /** Saves a new comment. If its lines already have a comment, the new text goes below the old one. */
   async save({ thread, text }: vscode.CommentReply): Promise<void> {
     const path = thread.uri.fsPath;
     checkSaved(path);
-    const place = await this.placeOf(thread);
-    const existing = this.review.file(path)?.comments.find((c) => c.start === place.start && c.end === place.end);
-    await this.send(place, existing ? `${existing.text}\n\n${text.trim()}` : text.trim());
+    const [start, end] = [thread.range!.start.line, thread.range!.end.line + 1];
+    const existing = this.review.file(path)?.comments.find((c) => c.start === start && c.end === end);
+    await this.send({ path, start, end }, existing ? `${existing.text}\n\n${text.trim()}` : text.trim());
     thread.dispose();
     await this.goBack();
-  }
-
-  /** Returns what a new comment is about: the deleted lines that belong to its line, or its own lines. */
-  private async placeOf({ uri, range }: vscode.CommentThread): Promise<Place> {
-    const { start, end } = range!;
-    if (start.line === end.line) {
-      const lineCount = lastLine(await vscode.workspace.openTextDocument(uri)) + 1;
-      const change = this.review.changeAt(uri.fsPath, start.line, lineCount);
-      if (change && change.start === change.end) {
-        return change;
-      }
-    }
-    return { path: uri.fsPath, start: start.line, end: end.line + 1 };
   }
 
   /** Saves the text of a comment that the user changed. If this fails, the text stays in the field. */
