@@ -122,8 +122,8 @@ export const tests: [string, (w: World) => Promise<void>][] = [
     await vscode.window.activeTextEditor!.edit((edit) => edit.replace(document.lineAt(1).range, 'TWO')); // "undo" needs the keyboard focus
     await document.save();
     await w.fileIs('a.txt', AFTER);
-    await w.listIs('a.txt', '  FIVE | 5');
-    w.agentReads(await w.agentStarts(), 'accepted lines="2"', 'open');
+    await w.listIs('a.txt', '  TWO | 2', '  FIVE | 5');
+    assert.strictEqual(await w.agentStarts(), ''); // the user decided about nothing
   }],
 
   ['an edit of the user in a change decides about it', async (w) => {
