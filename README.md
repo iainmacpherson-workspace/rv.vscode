@@ -32,7 +32,7 @@ A change opens in a comparison, where you can also edit the agent's text. To see
 
 The buttons to accept and revert are in the list, above each change in the file, and in the title of the editor. The buttons in the title are for the change at the cursor. Deleted lines belong to the line below them. To undo a revert, undo it in the editor and save the file.
 
-To write a comment, click the `+` next to a line. In a file without changes, use the command **rv: Comment on the Lines**.
+To write a comment, click the `+` next to a line. If deleted lines belong to this line, the comment is for them. In a file without changes, use the command **rv: Comment on the Lines**.
 
 When you are done, click **Submit to the Agent** at the top of the list.
 

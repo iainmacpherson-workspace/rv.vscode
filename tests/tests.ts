@@ -122,8 +122,8 @@ export const tests: [string, (w: World) => Promise<void>][] = [
     await vscode.window.activeTextEditor!.edit((edit) => edit.replace(document.lineAt(1).range, 'TWO')); // "undo" needs the keyboard focus
     await document.save();
     await w.fileIs('a.txt', AFTER);
-    await w.listIs('a.txt', '  FIVE | 5');
-    w.agentReads(await w.agentStarts(), 'accepted lines="2"', 'open');
+    await w.listIs('a.txt', '  TWO | 2', '  FIVE | 5');
+    assert.strictEqual(await w.agentStarts(), ''); // the user decided about nothing
   }],
 
   ['an edit of the user in a change decides about it', async (w) => {
@@ -270,6 +270,20 @@ export const tests: [string, (w: World) => Promise<void>][] = [
     editor.selection = new vscode.Selection(5, 0, 6, 0); // the whole line 6
     await comments(w, 'One.');
     w.agentReads(await w.agentStarts(), 'comment lines="3-4"', 'Both.', 'comment lines="6"', 'One.');
+  }],
+
+  ['a comment on deleted lines', async (w) => {
+    w.write('a.txt', BEFORE);
+    await w.opens('a.txt');
+    await w.agentEdits({ 'a.txt': 'one\nthree\nfour\nfive\nsix\n' });
+    await w.does('next');
+    await w.isAt('a.txt', 'three');
+    await comments(w, 'Middle.');
+    await w.listIs('a.txt', '  two | 2', '  Middle. | 2', '  seven | 6');
+    await w.opens('a.txt', 5);
+    await comments(w, 'Last.');
+    await w.listIs('a.txt', '  two | 2', '  Middle. | 2', '  seven | 6', '  Last. | 6');
+    w.agentReads(await w.agentStarts(), 'Middle.', '-two', 'Last.', '-seven');
   }],
 
   ['the user can change and delete a comment', async (w) => {
