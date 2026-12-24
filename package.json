@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "iainmacpherson-workspace",
   "private": true,
+  "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/iainmacpherson-workspace/rv.vscode.git" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Other"],
@@ -20,7 +21,7 @@
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js",
     "check": "tsc --noEmit",
     "test": "npm run check && npm run build && node tests/run.mjs",
-    "package": "vsce package --skip-license",
+    "package": "vsce package",
     "vscode:prepublish": "npm run check && npm run build -- --minify"
   },
   "devDependencies": {
