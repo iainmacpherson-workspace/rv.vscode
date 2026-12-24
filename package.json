@@ -1,0 +1,211 @@
+{
+  "name": "rv",
+  "displayName": "rv",
+  "description": "Review the edits of a coding agent in your editor",
+  "version": "0.1.0",
+  "publisher": "iainmacpherson-workspace",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/iainmacpherson-workspace/rv.vscode.git" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "keywords": ["review", "agent", "diff", "claude"],
+  "main": "dist/extension.js",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "rv starts a program." },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": ["onStartupFinished"],
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js",
+    "check": "tsc --noEmit",
+    "test": "npm run check && npm run build && node tests/run.mjs",
+    "package": "vsce package --skip-license",
+    "vscode:prepublish": "npm run check && npm run build -- --minify"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^2.32.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vscode-jsonrpc": "^8.2.1"
+  },
+  "overrides": { "cheerio": "1.0.0-rc.12" },
+  "contributes": {
+    "configuration": {
+      "title": "rv",
+      "properties": {
+        "rv.path": {
+          "type": "string",
+          "default": "rv",
+          "scope": "machine-overridable",
+          "description": "The program rv: its name in the PATH, or its full path."
+        },
+        "rv.autostart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start rv when a folder opens."
+        },
+        "rv.autoAdvance": {
+          "type": "boolean",
+          "default": true,
+          "description": "Go to the next change after an accept."
+        },
+        "rv.openChangesIn": {
+          "type": "string",
+          "enum": ["comparison", "file"],
+          "enumDescriptions": ["The file next to its old text.", "Only the file. The old text is in the hover of a change."],
+          "default": "comparison",
+          "description": "How rv shows a change when it goes to it."
+        },
+        "rv.buttons": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show buttons above each change in the file. They use CodeLens."
+        }
+      }
+    },
+    "commands": [
+      { "command": "rv.list", "category": "rv", "title": "List of Changes" },
+      { "command": "rv.next", "category": "rv", "title": "Next Change", "enablement": "rv.open" },
+      { "command": "rv.previous", "category": "rv", "title": "Previous Change", "enablement": "rv.open" },
+      { "command": "rv.accept", "category": "rv", "title": "Accept the Change", "icon": "$(check)", "enablement": "rv.open" },
+      { "command": "rv.acceptFile", "category": "rv", "title": "Accept All Changes in the File", "icon": "$(check-all)", "enablement": "rv.open" },
+      { "command": "rv.revert", "category": "rv", "title": "Revert the Change", "icon": "$(discard)", "enablement": "rv.open" },
+      { "command": "rv.revertFile", "category": "rv", "title": "Revert All Changes in the File", "icon": "$(discard)", "enablement": "rv.open" },
+      { "command": "rv.comment", "category": "rv", "title": "Comment on the Lines", "icon": "$(comment)", "enablement": "rv.open" },
+      { "command": "rv.compare", "category": "rv", "title": "Compare with the Old Text", "icon": "$(diff)", "enablement": "rv.open" },
+      { "command": "rv.submit", "category": "rv", "title": "Submit to the Agent", "icon": "$(send)", "enablement": "rv.open" },
+      { "command": "rv.toggle", "category": "rv", "title": "Show or Hide the Review in the Code" },
+      { "command": "rv.start", "category": "rv", "title": "Start" },
+      { "command": "rv.stop", "category": "rv", "title": "Stop" },
+      { "command": "rv.install", "category": "rv", "title": "Install or Update the Program rv" },
+      { "command": "rv.check", "category": "rv", "title": "Check the Settings of the Agent" },
+      { "command": "rv.show", "title": "Show in the Code" },
+      { "command": "rv.goToCode", "title": "Go to the Code" },
+      { "command": "rv.saveComment", "title": "Save" },
+      { "command": "rv.editComment", "title": "Change the Comment", "icon": "$(edit)" },
+      { "command": "rv.saveEditedComment", "title": "Save" },
+      { "command": "rv.cancelEdit", "title": "Cancel" },
+      { "command": "rv.deleteComment", "title": "Delete the Comment", "icon": "$(trash)" }
+    ],
+    "viewsContainers": {
+      "activitybar": [{ "id": "rv", "title": "rv", "icon": "images/rv.svg" }]
+    },
+    "views": {
+      "rv": [{ "id": "rv.changes", "name": "Review", "icon": "images/rv.svg" }]
+    },
+    "viewsWelcome": [
+      {
+        "view": "rv.changes",
+        "when": "rv.state == missing",
+        "contents": "The program rv is not installed, or it is not in the PATH. To install it, you need [Go](https://go.dev/doc/install).\n[Install rv](command:rv.install)\nIf it is in a different folder, write its path in the setting [rv.path](command:workbench.action.openSettings?%5B%22rv.path%22%5D)."
+      },
+      { "view": "rv.changes", "when": "rv.state == stopped", "contents": "rv does not run.\n[Start rv](command:rv.start)" },
+      { "view": "rv.changes", "when": "rv.state == working", "contents": "The agent works. The review opens when it stops." },
+      {
+        "view": "rv.changes",
+        "when": "rv.state == open",
+        "contents": "Nothing to review. Changes appear here when the agent stops.\nIf they do not appear, [check the settings of the agent](command:rv.check)."
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "rv.show", "when": "false" },
+        { "command": "rv.goToCode", "when": "false" },
+        { "command": "rv.saveComment", "when": "false" },
+        { "command": "rv.editComment", "when": "false" },
+        { "command": "rv.saveEditedComment", "when": "false" },
+        { "command": "rv.cancelEdit", "when": "false" },
+        { "command": "rv.deleteComment", "when": "false" }
+      ],
+      "view/title": [
+        { "command": "rv.submit", "when": "view == rv.changes", "group": "navigation" },
+        { "command": "rv.toggle", "when": "view == rv.changes", "group": "1_review" },
+        { "command": "rv.check", "when": "view == rv.changes", "group": "2_program" },
+        { "command": "rv.install", "when": "view == rv.changes", "group": "2_program" }
+      ],
+      "view/item/context": [
+        { "command": "rv.comment", "when": "view == rv.changes && viewItem == change", "group": "inline@1" },
+        { "command": "rv.revert", "when": "view == rv.changes && viewItem == change", "group": "inline@2" },
+        { "command": "rv.accept", "when": "view == rv.changes && viewItem == change", "group": "inline@3" },
+        { "command": "rv.revertFile", "when": "view == rv.changes && viewItem == file", "group": "inline@2" },
+        { "command": "rv.acceptFile", "when": "view == rv.changes && viewItem == file", "group": "inline@3" },
+        { "command": "rv.deleteComment", "when": "view == rv.changes && viewItem == comment", "group": "inline" }
+      ],
+      "editor/title": [
+        { "command": "rv.compare", "when": "resourcePath in rv.files && !isInDiffEditor", "group": "navigation@1" },
+        { "command": "rv.revert", "when": "resourcePath in rv.files", "group": "navigation@2" },
+        { "command": "rv.accept", "when": "resourcePath in rv.files", "group": "navigation@3" },
+        { "command": "rv.acceptFile", "when": "resourcePath in rv.files", "group": "1_rv" },
+        { "command": "rv.revertFile", "when": "resourcePath in rv.files", "group": "1_rv" }
+      ],
+      "editor/context": [
+        { "command": "rv.accept", "when": "resourcePath in rv.files", "group": "1_rv@1" },
+        { "command": "rv.revert", "when": "resourcePath in rv.files", "group": "1_rv@2" }
+      ],
+      "comments/commentThread/context": [
+        { "command": "rv.saveComment", "when": "commentController == rv && commentThreadIsEmpty", "group": "inline" }
+      ],
+      "comments/comment/title": [
+        { "command": "rv.editComment", "when": "commentController == rv", "group": "inline@1" },
+        { "command": "rv.deleteComment", "when": "commentController == rv", "group": "inline@2" }
+      ],
+      "comments/comment/context": [
+        { "command": "rv.cancelEdit", "when": "commentController == rv", "group": "inline@2" },
+        { "command": "rv.saveEditedComment", "when": "commentController == rv", "group": "inline@1" }
+      ]
+    },
+    "keybindings": [
+      {
+        "key": "down",
+        "command": "runCommands",
+        "args": { "commands": ["list.focusDown", "list.selectAndPreserveFocus"] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "up",
+        "command": "runCommands",
+        "args": { "commands": ["list.focusUp", "list.selectAndPreserveFocus"] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "enter",
+        "command": "runCommands",
+        "args": { "commands": ["list.selectAndPreserveFocus", { "command": "rv.goToCode", "args": "list" }] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "a",
+        "command": "runCommands",
+        "args": { "commands": ["list.selectAndPreserveFocus", { "command": "rv.accept", "args": "list" }] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "r",
+        "command": "runCommands",
+        "args": { "commands": ["list.selectAndPreserveFocus", { "command": "rv.revert", "args": "list" }] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "c",
+        "command": "runCommands",
+        "args": { "commands": ["list.selectAndPreserveFocus", { "command": "rv.comment", "args": "list" }] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "d",
+        "command": "runCommands",
+        "args": { "commands": ["list.selectAndPreserveFocus", { "command": "rv.deleteComment", "args": "list" }] },
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      },
+      {
+        "key": "s",
+        "command": "rv.submit",
+        "when": "focusedView == rv.changes && listFocus && !inputFocus"
+      }
+    ]
+  }
+}
